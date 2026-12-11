@@ -1,1 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS MASTER PLATFORM</title>
+  <link rel="stylesheet" href="/assets/css/core.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span data-icon="shield"></span>
+      <span id="siteName">NEXUS CLOUD ENGINE</span>
+    </div>
+    <div class="nav-actions">
+      <span class="badge badge-success" id="healthBadge">SYSTEM ONLINE</span>
+    </div>
+  </header>
 
+  <main class="container" style="max-width:460px; margin-top:40px;">
+    <div class="tabs" style="justify-content:center;">
+      <button class="tab-btn active" id="tabLoginBtn" onclick="switchAuthTab('login')">
+        <span data-icon="key"></span> เข้าสู่ระบบ
+      </button>
+      <button class="tab-btn" id="tabRegBtn" onclick="switchAuthTab('register')">
+        <span data-icon="plus"></span> สมัครสมาชิก
+      </button>
+    </div>
+
+    <div class="card" id="loginCard">
+      <div class="card-header">
+        <div class="card-title"><span data-icon="shield"></span> ยืนยันตัวตนเข้าสู่ระบบเว็บแม่</div>
+      </div>
+      <form onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>ชื่อผู้ใช้งาน (Username)</label>
+          <input type="text" id="loginUser" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label>รหัสผ่าน (Password)</label>
+          <input type="password" id="loginPass" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">
+          <span data-icon="check"></span> เข้าสู่ระบบ
+        </button>
+      </form>
+    </div>
+
+    <div class="card" id="registerCard" style="display:none;">
+      <div class="card-header">
+        <div class="card-title"><span data-icon="users"></span> สร้างบัญชีผู้ใช้งานใหม่</div>
+      </div>
+      <form onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label>ชื่อผู้ใช้งาน (ตัวอักษรภาษาอังกฤษ/ตัวเลข 4 ตัวขึ้นไป)</label>
+          <input type="text" id="regUser" required minlength="4" />
+        </div>
+        <div class="form-group">
+          <label>รหัสผ่าน (6 ตัวขึ้นไป)</label>
+          <input type="password" id="regPass" required minlength="6" />
+        </div>
+        <div class="form-group">
+          <label>รหัสสิทธิ์ Admin (เว้นว่างสำหรับบัญชีลูกค้าทั่วไป / บัญชีแรกจะเป็น Admin อัตโนมัติ)</label>
+          <input type="password" id="regAdminCode" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">
+          <span data-icon="plus"></span> ยืนยันการสมัครสมาชิก
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/assets/js/icons.js"></script>
+  <script src="/assets/js/security.js"></script>
+  <script>
+    renderIcons();
+    if (localStorage.getItem("master_token")) {
+      window.location.href = "/dashboard.html";
+    }
+    fetch("/api/health").then(r => r.json()).then(d => {
+      if (d.site_name) document.getElementById("siteName").textContent = d.site_name;
+    }).catch(() => {});
+
+    function switchAuthTab(mode) {
+      document.getElementById("loginCard").style.display = mode === "login" ? "block" : "none";
+      document.getElementById("registerCard").style.display = mode === "register" ? "block" : "none";
+      document.getElementById("tabLoginBtn").classList.toggle("active", mode === "login");
+      document.getElementById("tabRegBtn").classList.toggle("active", mode === "register");
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        const res = await secureFetch("/api/auth/login", {
+          method: "POST",
+          body: {
+            username: document.getElementById("loginUser").value,
+            password: document.getElementById("loginPass").value
+          }
+        });
+        localStorage.setItem("master_token", res.token);
+        window.location.href = res.user.role === "admin" ? "/admin.html" : "/dashboard.html";
+      } catch (err) {
+        showToast("เกิดข้อผิดพลาด: " + err.message);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      try {
+        const res = await secureFetch("/api/auth/register", {
+          method: "POST",
+          body: {
+            username: document.getElementById("regUser").value,
+            password: document.getElementById("regPass").value,
+            admin_code: document.getElementById("regAdminCode").value
+          }
+        });
+        localStorage.setItem("master_token", res.token);
+        window.location.href = res.user.role === "admin" ? "/admin.html" : "/dashboard.html";
+      } catch (err) {
+        showToast("สมัครไม่สำเร็จ: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
