@@ -1,1 +1,485 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUPER ADMIN CONSOLE - MASTER PLATFORM</title>
+  <link rel="stylesheet" href="/assets/css/core.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span data-icon="shield"></span>
+      <span>SUPER ADMIN CONTROL</span>
+    </div>
+    <div class="nav-actions">
+      <a href="/dashboard.html" class="btn btn-ghost btn-sm"><span data-icon="globe"></span> หน้าลูกค้า</a>
+      <button class="btn btn-danger btn-sm" onclick="logout()"><span data-icon="logout"></span> ออก</button>
+    </div>
+  </header>
 
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchAdminTab('stores', this)"><span data-icon="globe"></span> เว็บลูกค้าทั้งหมด</button>
+      <button class="tab-btn" onclick="switchAdminTab('models', this)"><span data-icon="layers"></span> จัดการโมเดลให้เช่า</button>
+      <button class="tab-btn" onclick="switchAdminTab('payments', this)"><span data-icon="wallet"></span> ตั้งค่าช่องทางรับเงิน</button>
+      <button class="tab-btn" onclick="switchAdminTab('github', this)"><span data-icon="key"></span> ตั้งค่า GitHub & สิทธิ์</button>
+      <button class="tab-btn" onclick="switchAdminTab('users', this)"><span data-icon="users"></span> สมาชิก & เครดิต</button>
+      <button class="tab-btn" onclick="switchAdminTab('logs', this)"><span data-icon="activity"></span> บันทึกความปลอดภัย</button>
+    </div>
+
+    <section id="adm-stores">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span data-icon="globe"></span> ทะเบียนเว็บไซต์ของลูกค้าทุกคน</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Store ID</th>
+                <th>เจ้าของ</th>
+                <th>ชื่อร้าน / Slug</th>
+                <th>โมเดล</th>
+                <th>GitHub Repo</th>
+                <th>หมดอายุ</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="allStoresBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="adm-models" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span data-icon="plus"></span> เพิ่มโมเดลใหม่จาก GitHub Repo</div>
+          </div>
+          <form onsubmit="createModel(event)">
+            <div class="form-group">
+              <label>ชื่อโมเดลที่แสดงหน้าเว็บ</label>
+              <input type="text" id="mdlName" placeholder="Game Store V1 Pro" required />
+            </div>
+            <div class="form-group">
+              <label>ชื่อ Repository ต้นแบบบน GitHub (owner/repo)</label>
+              <input type="text" id="mdlRepo" placeholder="username/model-store-v1" required />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>ราคาเช่า (บาท)</label>
+                <input type="number" id="mdlPrice" step="0.01" value="150" required />
+              </div>
+              <div class="form-group">
+                <label>จำนวนวันใช้งาน</label>
+                <input type="number" id="mdlDays" value="30" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>รายละเอียดโมเดล</label>
+              <textarea id="mdlDesc" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">
+              <span data-icon="plus"></span> บันทึกโมเดลเข้าระบบ
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span data-icon="layers"></span> รายการโมเดลทั้งหมด</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>ชื่อโมเดล</th>
+                  <th>Repo</th>
+                  <th>ราคา</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="modelsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adm-payments" style="display:none; max-width:680px;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span data-icon="wallet"></span> ตั้งค่าช่องทางการรับเงินของเว็บแม่</div>
+        </div>
+        <form onsubmit="savePaymentSettings(event)">
+          <div class="switch-row">
+            <span>เปิดใช้งานรับซองอั่งเปา TrueMoney Wallet</span>
+            <input type="checkbox" id="cfgTwEnabled" />
+          </div>
+          <div class="form-group">
+            <label>TrueWallet API URL (ปลายทางตรวจสอบซองอั่งเปา)</label>
+            <input type="url" id="cfgTwUrl" placeholder="https://api.yourdomain.com/truewallet/redeem" />
+          </div>
+          <div class="form-group">
+            <label>TrueWallet API Key</label>
+            <input type="password" id="cfgTwKey" placeholder="กรอก API Key สำหรับซองอั่งเปา" />
+          </div>
+
+          <hr style="border-color:var(--border-subtle); margin:16px 0;" />
+
+          <div class="switch-row">
+            <span>เปิดใช้งานโอนผ่านบัญชีธนาคาร</span>
+            <input type="checkbox" id="cfgBankEnabled" />
+          </div>
+          <div class="grid-3">
+            <div class="form-group">
+              <label>ชื่อธนาคาร</label>
+              <input type="text" id="cfgBankName" placeholder="กสิกรไทย" />
+            </div>
+            <div class="form-group">
+              <label>เลขที่บัญชี</label>
+              <input type="text" id="cfgBankAcc" placeholder="000-0-00000-0" />
+            </div>
+            <div class="form-group">
+              <label>ชื่อบัญชี</label>
+              <input type="text" id="cfgBankHolder" placeholder="ชื่อ-นามสกุล" />
+            </div>
+          </div>
+
+          <hr style="border-color:var(--border-subtle); margin:16px 0;" />
+
+          <div class="switch-row">
+            <span>เปิดใช้งาน PromptPay QR</span>
+            <input type="checkbox" id="cfgPpEnabled" />
+          </div>
+          <div class="form-group">
+            <label>เบอร์โทรศัพท์ / เลขประจำตัวผู้เสียภาษี PromptPay</label>
+            <input type="text" id="cfgPpId" placeholder="0812345678" />
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;">
+            <span data-icon="check"></span> บันทึกการตั้งค่าช่องทางรับเงิน
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <section id="adm-github" style="display:none; max-width:680px;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span data-icon="key"></span> ตั้งค่า GitHub API & ตรวจสอบสิทธิ์ระบบ</div>
+          <button class="btn btn-ghost btn-sm" onclick="verifyTokens()"><span data-icon="shield"></span> ตรวจสอบสิทธิ์ API</button>
+        </div>
+        <div id="tokenVerifyBox" style="margin-bottom:14px;"></div>
+        <form onsubmit="saveGithubSettings(event)">
+          <div class="form-group">
+            <label>ชื่อเว็บแม่ (Platform Title)</label>
+            <input type="text" id="cfgSiteName" />
+          </div>
+          <div class="form-group">
+            <label>GitHub Username / Owner (บัญชีที่จะใช้สร้าง Repo ให้ลูกค้า)</label>
+            <input type="text" id="cfgGhOwner" placeholder="your-github-username" />
+          </div>
+          <div class="form-group">
+            <label>GitHub Personal Access Token (สิทธิ์ repo)</label>
+            <input type="password" id="cfgGhToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">
+            <span data-icon="check"></span> บันทึกการเชื่อมต่อ GitHub
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <section id="adm-users" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span data-icon="wallet"></span> ปรับยอดเครดิตสมาชิก</div>
+          </div>
+          <form onsubmit="adjustBalance(event)">
+            <div class="form-group">
+              <label>ชื่อผู้ใช้งาน (Username)</label>
+              <input type="text" id="adjUser" required />
+            </div>
+            <div class="form-group">
+              <label>จำนวนเงิน (ใส่เครื่องหมาย - ด้านหน้าเพื่อลดยอด)</label>
+              <input type="number" id="adjAmount" step="0.01" required />
+            </div>
+            <button type="submit" class="btn btn-success" style="width:100%;">
+              <span data-icon="check"></span> อัปเดตยอดเงิน
+            </button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span data-icon="users"></span> สมาชิกทั้งหมด</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Username</th>
+                  <th>สิทธิ์</th>
+                  <th>ยอดคงเหลือ</th>
+                </tr>
+              </thead>
+              <tbody id="usersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adm-logs" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span data-icon="activity"></span> บันทึกการตรวจสอบสิทธิ์และธุรกรรม (Audit Logs)</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>เวลา</th>
+                <th>ประเภท</th>
+                <th>ผู้ดำเนินการ</th>
+                <th>รายละเอียด</th>
+              </tr>
+            </thead>
+            <tbody id="logsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/assets/js/icons.js"></script>
+  <script src="/assets/js/security.js"></script>
+  <script>
+    renderIcons();
+    let ADMIN_DATA = null;
+
+    async function loadAdmin() {
+      try {
+        ADMIN_DATA = await secureFetch("/api/admin/overview");
+        fillForms();
+        renderAllStores();
+        renderModelsTable();
+        renderUsersTable();
+        renderLogsTable();
+      } catch (err) {
+        window.location.href = "/index.html";
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("master_token");
+      window.location.href = "/index.html";
+    }
+
+    function switchAdminTab(name, btn) {
+      ["stores", "models", "payments", "github", "users", "logs"].forEach(k => {
+        document.getElementById(`adm-${k}`).style.display = k === name ? "block" : "none";
+      });
+      btn.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function fillForms() {
+      const s = ADMIN_DATA.settings;
+      document.getElementById("cfgSiteName").value = s.site_name || "";
+      document.getElementById("cfgGhOwner").value = s.github_owner || "";
+      document.getElementById("cfgGhToken").value = s.github_token || "";
+      document.getElementById("cfgTwEnabled").checked = !!s.tw_enabled;
+      document.getElementById("cfgTwUrl").value = s.tw_api_url || "";
+      document.getElementById("cfgTwKey").value = s.tw_api_key || "";
+      document.getElementById("cfgBankEnabled").checked = !!s.bank_enabled;
+      document.getElementById("cfgBankName").value = s.bank_name || "";
+      document.getElementById("cfgBankAcc").value = s.bank_account || "";
+      document.getElementById("cfgBankHolder").value = s.bank_holder || "";
+      document.getElementById("cfgPpEnabled").checked = !!s.promptpay_enabled;
+      document.getElementById("cfgPpId").value = s.promptpay_id || "";
+    }
+
+    async function savePaymentSettings(e) {
+      e.preventDefault();
+      try {
+        await secureFetch("/api/admin/settings", {
+          method: "POST",
+          body: {
+            tw_enabled: document.getElementById("cfgTwEnabled").checked,
+            tw_api_url: document.getElementById("cfgTwUrl").value,
+            tw_api_key: document.getElementById("cfgTwKey").value,
+            bank_enabled: document.getElementById("cfgBankEnabled").checked,
+            bank_name: document.getElementById("cfgBankName").value,
+            bank_account: document.getElementById("cfgBankAcc").value,
+            bank_holder: document.getElementById("cfgBankHolder").value,
+            promptpay_enabled: document.getElementById("cfgPpEnabled").checked,
+            promptpay_id: document.getElementById("cfgPpId").value
+          }
+        });
+        showToast("บันทึกช่องทางการรับเงินเรียบร้อยแล้ว");
+        await loadAdmin();
+      } catch (err) {
+        showToast("บันทึกไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    async function saveGithubSettings(e) {
+      e.preventDefault();
+      try {
+        await secureFetch("/api/admin/settings", {
+          method: "POST",
+          body: {
+            site_name: document.getElementById("cfgSiteName").value,
+            github_owner: document.getElementById("cfgGhOwner").value,
+            github_token: document.getElementById("cfgGhToken").value
+          }
+        });
+        showToast("บันทึกการตั้งค่า GitHub เรียบร้อยแล้ว");
+        await verifyTokens();
+      } catch (err) {
+        showToast("บันทึกไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    async function verifyTokens() {
+      try {
+        const res = await secureFetch("/api/admin/verify-tokens", { method: "POST", body: {} });
+        document.getElementById("tokenVerifyBox").innerHTML = `
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <span class="badge ${res.github.connected ? "badge-success" : "badge-danger"}">
+              GitHub API: ${res.github.connected ? "VERIFIED (" + res.github.login + ")" : "NOT CONNECTED"}
+            </span>
+            <span class="badge ${res.tw_configured ? "badge-success" : "badge-danger"}">
+              TrueWallet API: ${res.tw_configured ? "CONFIGURED" : "MISSING"}
+            </span>
+          </div>
+        `;
+      } catch (err) {
+        showToast("ตรวจสอบไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    async function createModel(e) {
+      e.preventDefault();
+      try {
+        await secureFetch("/api/admin/models", {
+          method: "POST",
+          body: {
+            action: "create",
+            name: document.getElementById("mdlName").value,
+            github_repo: document.getElementById("mdlRepo").value,
+            price: document.getElementById("mdlPrice").value,
+            duration_days: document.getElementById("mdlDays").value,
+            description: document.getElementById("mdlDesc").value
+          }
+        });
+        e.target.reset();
+        showToast("เพิ่มโมเดลใหม่สำเร็จ");
+        await loadAdmin();
+      } catch (err) {
+        showToast("เพิ่มไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    async function deleteModel(id) {
+      await secureFetch("/api/admin/models", { method: "POST", body: { action: "delete", id } });
+      showToast("ลบโมเดลเรียบร้อย");
+      await loadAdmin();
+    }
+
+    function renderModelsTable() {
+      document.getElementById("modelsBody").innerHTML = ADMIN_DATA.models.map(m => `
+        <tr>
+          <td>${m.id}</td>
+          <td>${m.name}</td>
+          <td><code>${m.github_repo}</code></td>
+          <td>${Number(m.price).toFixed(2)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteModel('${m.id}')">${SVG_ICONS.trash}</button></td>
+        </tr>
+      `).join("");
+    }
+
+    async function controlStore(store_id, action) {
+      await secureFetch("/api/admin/stores/control", { method: "POST", body: { store_id, action } });
+      showToast("อัปเดตสถานะร้านค้าเรียบร้อย");
+      await loadAdmin();
+    }
+
+    function renderAllStores() {
+      const tbody = document.getElementById("allStoresBody");
+      if (!ADMIN_DATA.stores.length) {
+        tbody.innerHTML = `<tr><td colspan="8">ยังไม่มีร้านค้าในระบบ</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = ADMIN_DATA.stores.map(s => {
+        const exp = new Date(s.expires_at * 1000).toLocaleDateString("th-TH");
+        return `
+          <tr>
+            <td><strong>${s.store_id}</strong></td>
+            <td>${s.owner}</td>
+            <td><a href="${s.url}" target="_blank" style="color:var(--accent-primary);">${s.title} (${s.slug})</a></td>
+            <td>${s.model_name}</td>
+            <td><code>${s.repo}</code></td>
+            <td>${exp}</td>
+            <td><span class="badge ${s.status === "active" ? "badge-success" : "badge-danger"}">${s.status.toUpperCase()}</span></td>
+            <td style="display:flex; gap:6px;">
+              <button class="btn btn-ghost btn-sm" onclick="controlStore('${s.store_id}', 'extend_30d')">+30D</button>
+              <button class="btn btn-danger btn-sm" onclick="controlStore('${s.store_id}', 'toggle_status')">ระงับ/เปิด</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function adjustBalance(e) {
+      e.preventDefault();
+      try {
+        await secureFetch("/api/admin/users/balance", {
+          method: "POST",
+          body: {
+            username: document.getElementById("adjUser").value,
+            amount: document.getElementById("adjAmount").value
+          }
+        });
+        e.target.reset();
+        showToast("อัปเดตยอดเครดิตเรียบร้อย");
+        await loadAdmin();
+      } catch (err) {
+        showToast("เกิดข้อผิดพลาด: " + err.message);
+      }
+    }
+
+    function renderUsersTable() {
+      document.getElementById("usersBody").innerHTML = ADMIN_DATA.users.map(u => `
+        <tr>
+          <td>${u.id}</td>
+          <td>${u.username}</td>
+          <td><span class="badge ${u.role === "admin" ? "badge-info" : "badge-success"}">${u.role}</span></td>
+          <td>${Number(u.balance).toFixed(2)} THB</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderLogsTable() {
+      document.getElementById("logsBody").innerHTML = ADMIN_DATA.audit_logs.map(l => `
+        <tr>
+          <td>${new Date(l.time * 1000).toLocaleString("th-TH")}</td>
+          <td><span class="badge badge-info">${l.type}</span></td>
+          <td>${l.user}</td>
+          <td>${l.detail}</td>
+        </tr>
+      `).join("");
+    }
+
+    loadAdmin();
+  </script>
+</body>
+</html>
