@@ -1,1 +1,279 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLIENT DASHBOARD - MASTER PLATFORM</title>
+  <link rel="stylesheet" href="/assets/css/core.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span data-icon="server"></span>
+      <span>CLIENT CONSOLE</span>
+    </div>
+    <div class="nav-actions">
+      <span class="badge badge-info" id="userBadge">USER</span>
+      <span class="badge badge-success" id="balBadge">0.00 THB</span>
+      <a href="/admin.html" class="btn btn-ghost btn-sm" id="adminLink" style="display:none;">
+        <span data-icon="shield"></span> Super Admin
+      </a>
+      <button class="btn btn-danger btn-sm" onclick="logout()">
+        <span data-icon="logout"></span> ออก
+      </button>
+    </div>
+  </header>
 
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('rent', this)"><span data-icon="layers"></span> เช่าโมเดลสร้างเว็บไซต์</button>
+      <button class="tab-btn" onclick="openTab('topup', this)"><span data-icon="wallet"></span> เติมเงินเข้ากระเป๋า</button>
+      <button class="tab-btn" onclick="openTab('mystores', this)"><span data-icon="globe"></span> เว็บไซต์ของฉัน</button>
+    </div>
+
+    <section id="sec-rent">
+      <div class="grid-3" id="modelsGrid"></div>
+    </section>
+
+    <section id="sec-topup" style="display:none; max-width:560px;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span data-icon="creditCard"></span> ช่องทางการเติมเงิน</div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchPayTab('tw', this)">TrueMoney Wallet</button>
+          <button class="tab-btn" onclick="switchPayTab('bank', this)">บัญชีธนาคาร</button>
+          <button class="tab-btn" onclick="switchPayTab('pp', this)">PromptPay QR</button>
+        </div>
+
+        <div id="pay-tw">
+          <form onsubmit="submitTrueWallet(event)">
+            <div class="form-group">
+              <label>ลิงก์ซองอั่งเปา TrueMoney Wallet</label>
+              <input type="url" id="twVoucherUrl" placeholder="https://gift.truemoney.com/campaign/?v=..." required />
+            </div>
+            <button type="submit" class="btn btn-success" style="width:100%;">
+              <span data-icon="check"></span> ตรวจสอบและเติมเงินอัตโนมัติ
+            </button>
+          </form>
+        </div>
+
+        <div id="pay-bank" style="display:none;">
+          <div id="bankDetails" style="font-size:0.9rem; color:var(--text-secondary);"></div>
+        </div>
+
+        <div id="pay-pp" style="display:none;">
+          <div class="form-group">
+            <label>ระบุจำนวนเงินที่ต้องการโอน (บาท)</label>
+            <input type="number" id="ppAmount" min="1" value="100" oninput="renderPromptPayQR()" />
+          </div>
+          <div id="ppDetails"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-mystores" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span data-icon="globe"></span> รายการเว็บไซต์ที่เช่าอยู่ทั้งหมด</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Store ID</th>
+                <th>ชื่อร้าน</th>
+                <th>โมเดล</th>
+                <th>ลิงก์เว็บไซต์</th>
+                <th>Secret Key</th>
+                <th>วันหมดอายุ</th>
+                <th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="myStoresBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <div class="card" id="rentModal" style="display:none; max-width:480px; margin:20px auto; border-color:var(--accent-primary);">
+      <div class="card-header">
+        <div class="card-title"><span data-icon="server"></span> กำหนดค่าโปรเจกต์เว็บไซต์ใหม่</div>
+      </div>
+      <form onsubmit="confirmRent(event)">
+        <input type="hidden" id="selectedModelId" />
+        <div class="form-group">
+          <label>โมเดลที่เลือก</label>
+          <input type="text" id="selectedModelName" disabled />
+        </div>
+        <div class="form-group">
+          <label>ชื่อ Subdomain / Repository (ภาษาอังกฤษพิมพ์เล็กและขีดกลางเท่านั้น)</label>
+          <input type="text" id="rentSlug" placeholder="my-game-shop" required minlength="3" />
+        </div>
+        <div class="form-group">
+          <label>ชื่อหัวข้อร้านค้า</label>
+          <input type="text" id="rentTitle" placeholder="MY GAME STORE" required />
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;"><span data-icon="check"></span> ยืนยันการเช่าและสร้างเว็บ</button>
+          <button type="button" class="btn btn-ghost" onclick="document.getElementById('rentModal').style.display='none'">ยกเลิก</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/assets/js/icons.js"></script>
+  <script src="/assets/js/security.js"></script>
+  <script>
+    renderIcons();
+    let STATE = null;
+
+    async function init() {
+      try {
+        STATE = await secureFetch("/api/me");
+        document.getElementById("userBadge").textContent = STATE.user.username.toUpperCase();
+        document.getElementById("balBadge").textContent = `${Number(STATE.user.balance).toFixed(2)} THB`;
+        if (STATE.user.role === "admin") document.getElementById("adminLink").style.display = "inline-flex";
+        renderModels();
+        renderPayments();
+        renderStores();
+      } catch (err) {
+        logout();
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("master_token");
+      window.location.href = "/index.html";
+    }
+
+    function openTab(name, btn) {
+      ["rent", "topup", "mystores"].forEach(k => document.getElementById(`sec-${k}`).style.display = k === name ? "block" : "none");
+      document.querySelectorAll(".container > .tabs .tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function switchPayTab(mode, btn) {
+      ["tw", "bank", "pp"].forEach(k => document.getElementById(`pay-${k}`).style.display = k === mode ? "block" : "none");
+      btn.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (mode === "pp") renderPromptPayQR();
+    }
+
+    function renderModels() {
+      const grid = document.getElementById("modelsGrid");
+      if (!STATE.models.length) {
+        grid.innerHTML = `<div class="card">ยังไม่มีโมเดลเปิดให้เช่าในขณะนี้</div>`;
+        return;
+      }
+      grid.innerHTML = STATE.models.map(m => `
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span class="badge badge-info">${m.id}</span>
+              <span style="font-weight:700; color:var(--success);">${Number(m.price).toFixed(2)} THB / ${m.duration_days} วัน</span>
+            </div>
+            <h3 style="margin-bottom:8px;">${m.name}</h3>
+            <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:16px;">${m.description || "พร้อมระบบหลังบ้านและเชื่อมต่อ API เว็บแม่"}</p>
+          </div>
+          <button class="btn btn-primary" onclick="openRentForm('${m.id}', '${m.name.replace(/'/g, "")}')">
+            ${SVG_ICONS.plus} เช่าโมเดลนี้
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function openRentForm(id, name) {
+      document.getElementById("selectedModelId").value = id;
+      document.getElementById("selectedModelName").value = name;
+      document.getElementById("rentModal").style.display = "block";
+      document.getElementById("rentModal").scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function confirmRent(e) {
+      e.preventDefault();
+      try {
+        showToast("กำลังสร้างโปรเจกต์บน GitHub และติดตั้งระบบ...");
+        const res = await secureFetch("/api/stores/rent", {
+          method: "POST",
+          body: {
+            model_id: document.getElementById("selectedModelId").value,
+            slug: document.getElementById("rentSlug").value,
+            title: document.getElementById("rentTitle").value
+          }
+        });
+        document.getElementById("rentModal").style.display = "none";
+        showToast("สร้างเว็บไซต์สำเร็จ: " + res.store.store_id);
+        await init();
+      } catch (err) {
+        showToast("ไม่สามารถสร้างเว็บได้: " + err.message);
+      }
+    }
+
+    function renderPayments() {
+      const pm = STATE.payment_methods;
+      document.getElementById("bankDetails").innerHTML = pm.bank_enabled
+        ? `<p><strong>ธนาคาร:</strong> ${pm.bank_name}</p><p><strong>เลขที่บัญชี:</strong> ${pm.bank_account}</p><p><strong>ชื่อบัญชี:</strong> ${pm.bank_holder}</p>`
+        : `<p>ปิดรับชำระผ่านบัญชีธนาคารชั่วคราว</p>`;
+    }
+
+    function renderPromptPayQR() {
+      const pm = STATE.payment_methods;
+      const amt = Number(document.getElementById("ppAmount").value || 0);
+      const box = document.getElementById("ppDetails");
+      if (!pm.promptpay_enabled || !pm.promptpay_id) {
+        box.innerHTML = `<p style="color:var(--text-secondary);">ปิดรับชำระผ่าน PromptPay ชั่วคราว</p>`;
+        return;
+      }
+      const qrUrl = `https://promptpay.io/${encodeURIComponent(pm.promptpay_id)}/${amt > 0 ? amt : ""}.png`;
+      box.innerHTML = `
+        <div class="qr-box">
+          <img src="${qrUrl}" alt="PromptPay QR" style="width:200px; height:200px;" />
+          <div style="font-weight:700; margin-top:6px;">PromptPay: ${pm.promptpay_id}</div>
+          <div style="font-size:0.85rem;">ยอดโอน: ${amt.toFixed(2)} บาท</div>
+        </div>
+      `;
+    }
+
+    async function submitTrueWallet(e) {
+      e.preventDefault();
+      try {
+        const res = await secureFetch("/api/topup/truewallet", {
+          method: "POST",
+          body: { voucher: document.getElementById("twVoucherUrl").value }
+        });
+        document.getElementById("twVoucherUrl").value = "";
+        showToast(`เติมเงินสำเร็จ +${res.amount.toFixed(2)} บาท`);
+        await init();
+      } catch (err) {
+        showToast("เติมเงินไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    function renderStores() {
+      const tbody = document.getElementById("myStoresBody");
+      if (!STATE.stores.length) {
+        tbody.innerHTML = `<tr><td colspan="7">ยังไม่มีรายการเว็บไซต์</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = STATE.stores.map(s => {
+        const exp = new Date(s.expires_at * 1000).toLocaleDateString("th-TH");
+        return `
+          <tr>
+            <td><strong>${s.store_id}</strong></td>
+            <td>${s.title}</td>
+            <td>${s.model_name}</td>
+            <td><a href="${s.url}" target="_blank" class="btn btn-ghost btn-sm">${SVG_ICONS.external} เปิดเว็บ</a></td>
+            <td><code>${s.store_secret}</code></td>
+            <td>${exp}</td>
+            <td><span class="badge ${s.status === "active" ? "badge-success" : "badge-danger"}">${s.status.toUpperCase()}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    init();
+  </script>
+</body>
+</html>
